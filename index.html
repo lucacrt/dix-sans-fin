@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dix sans fin</title>
+<meta name="claude:search" content="Jeu de chiffres sans fin en français. On barre des paires identiques ou dont la somme fait 10. Grille colorée pour téléphone, avec ajout de lignes, indice, mélange et annulation illimités.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#fdf6ec;--card:#fff;--ink:#32284a;--acc:#7b5cd6;--hi:#ffd66b}
+:root,:root[data-theme]{color-scheme:dark;--bg:#0d1020;--card:#171c36;--ink:#ffffff;--acc:#2f6fed;--hi:#8a6100}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-rounded,system-ui,sans-serif;text-align:center}
+main{max-width:500px;margin:auto;padding:12px 3px 110px}
+h1{margin:4px 0;font-size:1.7rem}
+#info{font-weight:700;margin-bottom:10px;min-height:1.3em}
+#g{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:1px;background:#4a5288;border:1px solid #4a5288}
+#g button{aspect-ratio:1/1.1;min-width:0;border:0;border-radius:0;background:var(--card);color:var(--ink);font-family:inherit;font-weight:900;font-size:min(8.6vw,2.7rem);line-height:1;padding:0;touch-action:manipulation}
+#g button.x{color:#3d446e}
+#g button.h{background:var(--hi)}
+#g button.s{background:var(--acc);color:#fff}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;justify-content:center;background:var(--bg);padding:10px 8px calc(10px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;max-width:110px;border:0;border-radius:14px;background:var(--acc);color:#fff;font:700 .95rem system-ui,sans-serif;padding:14px 4px}
+</style></head><body>
+<main><h1>Dix sans fin</h1><div id="info"></div><div id="g"></div></main>
+<nav><button id="add">➕ Lignes</button><button id="hint">💡 Indice</button><button id="mix">🔀 Mélanger</button><button id="undo">↩️ Annuler</button></nav>
+<script>
+const W=9,KEY='dix-sans-fin';
+let S,sel=null,hint=[],hist=[],msg='';
+const rnd=()=>1+Math.random()*9|0;
+const fresh=()=>Array.from({length:35},()=>({v:rnd(),x:false}));
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.c)S={c:fresh(),level:1,score:0,best:0};
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function linked(a,b){
+ if(a>b)[a,b]=[b,a];
+ const c=S.c,p=c[a],q=c[b];
+ if(a===b||p.x||q.x||(p.v!==q.v&&p.v+q.v!==10))return false;
+ const clear=step=>{for(let i=a+step;i<b;i+=step)if(!c[i].x)return false;return true};
+ return clear(1)||(b%W===a%W&&clear(W));
+}
+function find(){for(let a=0;a<S.c.length;a++)for(let b=a+1;b<S.c.length;b++)if(linked(a,b))return[a,b];return null}
+function keep(){hist.push(JSON.stringify(S));if(hist.length>50)hist.shift()}
+function clean(){
+ for(let r=0;r<S.c.length;){const row=S.c.slice(r,r+W);
+  if(row.every(k=>k.x)){S.c.splice(r,row.length);S.score+=10}else r+=W}
+ if(S.c.every(k=>k.x)){S.level++;S.score+=100;S.c=fresh();msg='Bravo ! Grille vidée 🎉'}
+}
+function draw(){
+ S.best=Math.max(S.best,S.score);
+ info.textContent=msg||`${S.score} pts · Record ${S.best}`;
+ g.replaceChildren(...S.c.map((k,i)=>{const b=document.createElement('button');b.textContent=k.v;
+  b.className=k.x?'x':i===sel?'s':hint.includes(i)?'h':'';b.onclick=()=>tap(i);return b}));
+ save();
+}
+function tap(i){
+ msg='';hint=[];
+ if(S.c[i].x)return;
+ if(sel!==null&&linked(sel,i)){keep();S.c[sel].x=S.c[i].x=true;S.score+=2;sel=null;clean()}
+ else sel=sel===i?null:i;
+ draw();
+}
+add.onclick=()=>{keep();sel=null;hint=[];msg='';S.c.push(...S.c.filter(k=>!k.x).map(k=>({v:k.v,x:false})));
+ // grille trop longue : on repart sur des chiffres neufs, sans perdre le score
+ if(S.c.length>900){S.c=fresh();msg='Nouvelle grille, ton score continue !'}draw()};
+document.getElementById('hint').onclick=()=>{const p=find();hint=p||[];sel=null;msg=p?'':'Aucune paire : ajoute des lignes';draw();
+ if(p)g.children[p[0]].scrollIntoView({block:'center',behavior:'smooth'})};
+mix.onclick=()=>{keep();sel=null;hint=[];msg='';const l=S.c.filter(k=>!k.x),v=l.map(k=>k.v);
+ for(let i=v.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[v[i],v[j]]=[v[j],v[i]]}
+ l.forEach((k,i)=>k.v=v[i]);draw()};
+undo.onclick=()=>{if(!hist.length)return;S=JSON.parse(hist.pop());sel=null;hint=[];msg='';draw()};
+draw();
+</script></body></html>
